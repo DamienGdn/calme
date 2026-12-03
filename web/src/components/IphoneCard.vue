@@ -18,11 +18,16 @@ const load = () => api<typeof r.value>('/api/remote').then((v) => (r.value = v))
 onMounted(load);
 
 
+/** Tailscale's iOS app on the App Store. */
+const TAILSCALE_IOS = 'https://apps.apple.com/app/tailscale/id1470499037';
+const toQr = (text: string) => QRCode.toDataURL(text, { margin: 1, width: 220, color: { dark: '#0D0E11', light: '#EDEBE5' } });
+
 watch(r, async (v) => {
   qr.value = null;
-  if (!v?.serving || !v.url) return;
+  if (!v) return;
+  if (!v.installed) qr.value = await toQr(TAILSCALE_IOS);
   // The PWA reads #pair=<token> on first load and pairs itself.
-  qr.value = await QRCode.toDataURL(`${v.url}/#pair=${getToken() ?? ''}`, { margin: 1, width: 220, color: { dark: '#0D0E11', light: '#EDEBE5' } });
+  else if (v.serving && v.url) qr.value = await toQr(`${v.url}/#pair=${getToken() ?? ''}`);
 });
 
 async function enable() {
@@ -46,6 +51,10 @@ async function enable() {
     <template v-else-if="!r.installed">
       <span class="status ko"><span class="dot" aria-hidden="true" /> {{ t('iphone.noTailscale') }}</span>
       <p class="muted" style="margin: 0; font-size: 13px; line-height: 1.6">{{ t('iphone.installTailscale') }}</p>
+      <div v-if="qr" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+        <img :src="qr" width="160" height="160" :alt="t('iphone.tailscaleQrAlt')" style="border-radius: 12px" />
+        <p class="muted" style="flex: 1 1 180px; margin: 0; font-size: 13px; line-height: 1.6">{{ t('iphone.tailscaleScan') }}</p>
+      </div>
       <a class="btn" href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer" style="align-self: flex-start">tailscale.com/download</a>
       <button type="button" class="btn" style="align-self: flex-start" @click="load">{{ t('setup.recheck') }}</button>
     </template>
