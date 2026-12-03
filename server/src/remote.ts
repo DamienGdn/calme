@@ -12,9 +12,15 @@ function tailscaleBin(): string | null {
   return null;
 }
 
+/**
+ * The macOS app's binary is both the GUI and the CLI: without a terminal (the background server runs under launchd)
+ * it starts as the GUI and prints "The Tailscale GUI failed to start…" instead of answering. This forces the CLI.
+ */
+const env = { ...process.env, TAILSCALE_BE_CLI: '1' };
+
 function run(bin: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) =>
-    execFile(bin, args, { timeout: 15_000 }, (err, stdout, stderr) => (err ? reject(new Error((stderr || err.message).trim())) : resolve(stdout))),
+    execFile(bin, args, { timeout: 15_000, env }, (err, stdout, stderr) => (err ? reject(new Error((stderr || err.message).trim())) : resolve(stdout))),
   );
 }
 
@@ -37,7 +43,7 @@ export function consentLink(output: string): string | null {
 /** Runs `tailscale serve --bg`; stops early with the approval link if Tailscale is waiting for one. */
 function serve(bin: string, port: number): Promise<{ consentUrl: string | null }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, ['serve', '--bg', String(port)]);
+    const child = spawn(bin, ['serve', '--bg', String(port)], { env });
     let out = '';
     const timer = setTimeout(() => {
       child.kill();
